@@ -1,6 +1,6 @@
 {
   "name": "app-lol",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Compañero de partida para League of Legends: builds, counters y análisis en vivo.",
   "main": "./out/main/index.js",
   "author": "Diego Larrabeiti Masip",
@@ -18,7 +18,8 @@
     "build:win": "npm run build && electron-builder --win --publish never",
     "build:linux": "npm run build && electron-builder --linux",
     "validate:items": "node scripts/validate-champion-items.mjs",
-    "audit": "npm audit --audit-level=moderate",
+    "audit": "npm audit --omit=dev --audit-level=moderate",
+    "audit:all": "npm audit --audit-level=moderate",
     "verify:release": "node scripts/verify-release.mjs"
   },
   "dependencies": {
