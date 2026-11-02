@@ -59,14 +59,17 @@ describe('guías de objetos por campeón', () => {
     }
   })
 
-  it('usa la guía del rol cuando existe y la genérica cuando no', () => {
+  it('prioriza la guía meta y conserva la curada cuando no hay datos externos', () => {
     const ahriSupport = resolveChampionItemGuide(103, 'UTILITY')
     expect(ahriSupport?.source).toBe('riot')
     expect(ahriSupport?.starting.flat()).toContain(3850)
 
     const missFortune = resolveChampionItemGuide(21, 'BOTTOM')
-    expect(missFortune?.source).toBe('curated')
+    expect(missFortune?.source).toBe('meta')
     expect(missFortune?.ranges.flat()).toContain(3031)
+
+    const missFortuneTop = resolveChampionItemGuide(21, 'TOP')
+    expect(missFortuneTop?.source).toBe('curated')
   })
 
   it('resuelve y normaliza una guía para todos los campeones y roles', () => {
@@ -99,25 +102,25 @@ describe('guías de objetos por campeón', () => {
     expect(trundleTop?.ranges.length).toBeGreaterThan(0)
   })
 
-  it('normaliza la guía y descarta objetos que no existen en el parche', () => {
+  it('normaliza la guía meta y descarta objetos que no existen en el parche', () => {
     const items = itemMap([
-      item(6672),
-      item(6673),
+      item(1086, ['Lane']),
+      item(2003),
       item(3006, ['Boots']),
-      item(3031),
+      item(2523),
       item(3085),
+      item(3031),
       item(3036),
-      item(3033),
-      item(3026),
-      item(6676)
+      item(3032),
+      item(3033)
     ])
     const guide = normalizeChampionItemGuide(resolveChampionItemGuide(222, 'BOTTOM'), items)
 
-    expect(guide.source).toBe('curated')
-    expect(guide.first).toEqual([6672, 6673])
+    expect(guide.source).toBe('meta')
+    expect(guide.first).toEqual([2523])
     expect(guide.boots).toEqual([3006])
-    expect(guide.core).toHaveLength(2)
-    expect(guide.situational.length).toBeGreaterThan(0)
-    expect(guide.itemIds).toContain(3031)
+    expect(guide.core).toEqual([[3085], [3031]])
+    expect(guide.situational.flat()).toContain(3036)
+    expect(guide.starting.flat()).toContain(1086)
   })
 })

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Clock3, Radio, Swords, TimerReset } from 'lucide-react'
 import type { ChampSelectState, LiveGameState } from '@shared/types'
+import { estimatePlayerGold, findActiveLivePlayer } from '@shared/analysis'
 import { useAppStore } from '@renderer/store/useAppStore'
 import { GameDataProvider, useGameData } from '@renderer/lib/gameData'
-import { formatDuration, formatTimer } from '@renderer/lib/format'
+import { formatCompact, formatDuration, formatNumber, formatTimer } from '@renderer/lib/format'
 import { Badge } from '@renderer/components/ui/Badge'
 import { LaneGoldBoard } from '@renderer/components/live/LaneGoldBoard'
 import { ObjectiveTimerList } from '@renderer/components/live/ObjectiveTimerList'
@@ -79,6 +80,19 @@ function Shell({
   )
 }
 
+function OverlayStat({ label, value }: { label: string; value: string }): React.JSX.Element {
+  return (
+    <div className="min-w-0 rounded-lg border border-white/[0.06] bg-black/20 px-2 py-1.5 text-center">
+      <p className="truncate text-[0.5rem] font-bold uppercase tracking-[0.14em] text-ink-500">
+        {label}
+      </p>
+      <p className="mt-0.5 truncate font-mono text-[0.68rem] font-bold tabular-nums text-ink-100">
+        {value}
+      </p>
+    </div>
+  )
+}
+
 function LiveOverlay({ live, now }: { live: LiveGameState; now: number }): React.JSX.Element {
   const snapshot = useAppStore((state) => state.snapshot)
   const data = useAppStore((state) => state.data)
@@ -89,6 +103,10 @@ function LiveOverlay({ live, now }: { live: LiveGameState; now: number }): React
   const mine = live.activeTeam === 'ORDER' ? 'azul' : 'rojo'
   const showGold = settings.overlayShowGold && goldVisible
   const showObjectives = settings.overlayShowObjectives
+  const activePlayer = findActiveLivePlayer(live)
+  const myGold =
+    activePlayer && index ? estimatePlayerGold(activePlayer, gameTime, index).total : undefined
+  const currentGold = activePlayer?.currentGold
   const footerLeft = !settings.overlayShowGold
     ? t('Oro desactivado en Ajustes')
     : showGold
@@ -128,6 +146,26 @@ function LiveOverlay({ live, now }: { live: LiveGameState; now: number }): React
       opacity={settings.overlayOpacity}
       footerLeft={footerLeft}
     >
+      {activePlayer && (
+        <div className="grid grid-cols-4 gap-1.5">
+          <OverlayStat
+            label="KDA"
+            value={`${activePlayer.kills}/${activePlayer.deaths}/${activePlayer.assists}`}
+          />
+          <OverlayStat label="CS" value={formatNumber(activePlayer.cs)} />
+          <OverlayStat label={t('Nivel')} value={String(activePlayer.level)} />
+          <OverlayStat
+            label={t(currentGold !== undefined ? 'Oro actual' : 'Oro ≈')}
+            value={
+              currentGold !== undefined
+                ? formatCompact(currentGold)
+                : myGold !== undefined
+                  ? `≈ ${formatCompact(myGold)}`
+                  : '—'
+            }
+          />
+        </div>
+      )}
       {showGold && (
         <>
           <div className="flex items-center justify-between px-0.5">

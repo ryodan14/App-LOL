@@ -21,7 +21,8 @@ export function estimatePlayerGold(
   const csGold = player.cs * AVERAGE_CS_GOLD
   const killGold = player.kills * KILL_GOLD + player.assists * ASSIST_GOLD
   const income = passiveGold + csGold + killGold
-  const total = Math.max(income, itemValue)
+  const availableGold = Math.max(0, player.currentGold ?? 0)
+  const total = Math.max(income, itemValue + availableGold)
 
   return {
     total: Math.round(total),

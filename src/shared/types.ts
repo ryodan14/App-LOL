@@ -295,6 +295,7 @@ export interface LivePlayer {
   assists: number
   cs: number
   wardScore: number
+  currentGold?: number
   items: number[]
   summonerSpells: {
     one: string

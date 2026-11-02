@@ -4,6 +4,7 @@ import { archetypeLabel } from './labels'
 import { t } from '../i18n'
 import { analyzeTeam } from './team'
 import { generateSkillOrder } from './skills'
+import { META_PATCH } from './meta'
 import { stripHtml } from './text'
 import type { AnalysisIndex, Archetype, BuildItem, BuildPlan, CounterNeed } from './types'
 import {
@@ -611,9 +612,11 @@ function chooseGuidedStarting(
 ): BuildItem[] | null {
   if (guide.starting.length === 0) return null
   const reason =
-    guide.source === 'curated'
-      ? t('Salida de línea de la build curada de App-LOL')
-      : t('Salida de línea recomendada por los datos del juego')
+    guide.source === 'meta'
+      ? t('Salida de línea de la build meta de OP.GG y LoLalytics')
+      : guide.source === 'curated'
+        ? t('Salida de línea de la build curada de App-LOL')
+        : t('Salida de línea recomendada por los datos del juego')
 
   for (const bundle of guide.starting) {
     const items = bundle
@@ -723,6 +726,12 @@ function chooseStarting(
 function guideReason(guide: NormalizedChampionItemGuide, champion: Champion, detail: string): string {
   if (guide.source === 'riot') {
     return t('{detail} Recomendado para {champion} en los datos del juego.', {
+      detail,
+      champion: champion.name
+    })
+  }
+  if (guide.source === 'meta') {
+    return t('{detail} Build meta de OP.GG y LoLalytics para {champion}.', {
       detail,
       champion: champion.name
     })
@@ -909,7 +918,13 @@ export function generateBuild(
   } else if (mapId === MAP_ARENA) {
     notes.push(t('Build adaptada a Arena: usa objetos y zumos disponibles en el modo.'))
   }
-  if (guide.source === 'riot' && guideItems.length > 0) {
+  if (guide.source === 'meta' && guideItems.length > 0) {
+    notes.push(
+      t('Build meta de OP.GG y LoLalytics del parche {patch}; App-LOL la adapta a la composición enemiga.', {
+        patch: META_PATCH
+      })
+    )
+  } else if (guide.source === 'riot' && guideItems.length > 0) {
     notes.push(
       t('Objetos recomendados por los datos del juego para {champion}; App-LOL los adapta a la composición enemiga.', {
         champion: champion.name

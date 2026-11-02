@@ -24,7 +24,8 @@ import {
   inferChampionRole,
   inferRolesFromTags,
   suggestBanTargets,
-  suggestLaneCounters
+  suggestLaneCounters,
+  suggestMetaMatchups
 } from './index'
 
 function champion(
@@ -146,6 +147,12 @@ const items: Item[] = [
   item(3158, 'Botas de lucidez', ['Boots', 'AbilityHaste'], {}, 950),
   item(3009, 'Botas de rapidez', ['Boots'], {}, 1000),
   item(1055, 'Hoja de Doran', ['Lane', 'Damage'], { FlatPhysicalDamageMod: 10, FlatHPPoolMod: 80 }, 450),
+  item(1086, 'Arco de Doran', ['Lane', 'Damage', 'AttackSpeed'], { FlatPhysicalDamageMod: 8, PercentAttackSpeedMod: 0.15 }, 400),
+  item(2523, 'Óptica hextech C44', ['Damage', 'CriticalStrike'], { FlatPhysicalDamageMod: 55, FlatCritChanceMod: 0.25 }, 2800),
+  item(3085, 'Huracán de Runaan', ['Damage', 'AttackSpeed', 'CriticalStrike'], { FlatPhysicalDamageMod: 40, PercentAttackSpeedMod: 0.4 }, 2650),
+  item(3118, 'Malignidad', ['SpellDamage', 'Mana', 'AbilityHaste'], { FlatMagicDamageMod: 90, FlatMPPoolMod: 600 }, 2700),
+  item(4645, 'Llamasombría', ['SpellDamage'], { FlatMagicDamageMod: 110 }, 3000),
+  item(3100, 'Filo de Liche', ['SpellDamage', 'AbilityHaste'], { FlatMagicDamageMod: 100 }, 2900),
   item(1056, 'Anillo de Doran', ['Lane', 'SpellDamage'], { FlatMagicDamageMod: 15, FlatHPPoolMod: 70 }, 400),
   item(1054, 'Escudo de Doran', ['Lane', 'Health'], { FlatHPPoolMod: 110 }, 450),
   item(2003, 'Poción de vida', ['Consumable'], {}, 50),
@@ -257,7 +264,7 @@ describe('builds', () => {
     const allItems = [...build.core, ...build.situational].map((entry) => entry.item.id)
 
     expect(build.archetype).toBe('marksman')
-    expect(build.starting.map((entry) => entry.item.id)).toContain(1055)
+    expect(build.starting.map((entry) => entry.item.id)).toContain(1086)
     expect(build.starting.map((entry) => entry.item.id)).toContain(2003)
     expect(allItems).toContain(3033)
     expect(build.boots?.item.id).toBe(3111)
@@ -274,15 +281,17 @@ describe('builds', () => {
     expect(build.notes.length).toBeGreaterThan(0)
     expect(build.totalGold).toBeGreaterThan(0)
     expect(build.guide.items.length).toBeGreaterThan(0)
-    expect(['riot', 'curated', 'heuristic']).toContain(build.guide.source)
+    expect(['meta', 'riot', 'curated', 'heuristic']).toContain(build.guide.source)
   })
 
   it('prioriza el objeto de arranque antes que penetración tardía', () => {
     const jinx = generateBuild(champions[3], 'BOTTOM', [], index)
-    expect(jinx.firstItem?.item.id).toBe(6672)
+    expect(jinx.guide.source).toBe('meta')
+    expect(jinx.core.map((entry) => entry.item.id)).toContain(2523)
 
     const ahri = generateBuild(champions[0], 'MIDDLE', [], index)
-    expect(ahri.firstItem?.item.id).toBe(6655)
+    expect(ahri.guide.source).toBe('meta')
+    expect(ahri.core.map((entry) => entry.item.id)).toContain(3118)
   })
 
   it('arma una build con runas recomendadas', () => {
@@ -352,6 +361,12 @@ describe('oro estimado', () => {
     expect(estimate.total).toBeGreaterThan(5000)
   })
 
+  it('suma el oro disponible exacto del jugador activo', () => {
+    const estimate = estimatePlayerGold(livePlayer({ currentGold: 1200 }), 600, index)
+    expect(estimate.itemValue).toBe(4600)
+    expect(estimate.total).toBe(5800)
+  })
+
   it('compara dos líneas y marca al líder', () => {
     const ally = livePlayer()
     const enemy = livePlayer({ championId: 'Caitlyn', championName: 'Caitlyn', cs: 40, items: [3006] })
@@ -412,5 +427,23 @@ describe('línea y counters', () => {
     expect(report.suggestions.length).toBeGreaterThan(0)
     expect(report.suggestions.every((entry) => entry.champion.id !== 'Ahri')).toBe(true)
     expect(report.note.length).toBeGreaterThan(0)
+  })
+
+  it('cruza counters y baneos con los datos meta de OP.GG y LoLalytics', () => {
+    const counters = suggestLaneCounters(champions[4], 'MIDDLE', index)
+    const malphite = counters.suggestions.find((entry) => entry.champion.id === 'Malphite')
+    expect(malphite?.meta).toBe(true)
+    expect(malphite?.winrate).toBeCloseTo(44.39, 2)
+    expect(malphite?.sources).toEqual(['OP.GG', 'LoLalytics'])
+
+    const bans = suggestBanTargets(champions[4], 'MIDDLE', index)
+    expect(bans.suggestions.some((entry) => entry.champion.id === 'Malphite' && entry.meta)).toBe(
+      true
+    )
+
+    const matchups = suggestMetaMatchups(champions[0], 'MIDDLE', index)
+    const favorable = matchups.favorable.find((entry) => entry.champion.id === 'Malphite')
+    expect(favorable?.winrate).toBeCloseTo(57.51, 2)
+    expect(favorable?.sources).toContain('OP.GG')
   })
 })

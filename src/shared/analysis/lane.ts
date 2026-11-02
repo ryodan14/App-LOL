@@ -1,10 +1,14 @@
 import type { Champion, Role } from '../types'
 import { t } from '../i18n'
 import { analyzeChampion } from './champion'
+import { META_PATCH, getMetaRole, metaCounterScore, metaSourceLabel, metaSourcesLabel } from './meta'
+import type { MetaCounterData } from './metaTypes'
 import type {
   AnalysisIndex,
   CounterSuggestion,
   LaneCounterReport,
+  MetaMatchupEntry,
+  MetaMatchupReport,
   RoleEntry
 } from './types'
 
@@ -148,6 +152,42 @@ function addReason(reasons: string[], reason: string): void {
   if (!reasons.includes(reason)) reasons.push(reason)
 }
 
+function metaReasons(entry: MetaCounterData, owner: string): string[] {
+  const reasons: string[] = []
+  if (entry.winrate !== null && entry.games !== null) {
+    addReason(
+      reasons,
+      t('{champion} gana un {winrate}% contra este rival en {games} partidas.', {
+        champion: owner,
+        winrate: entry.winrate.toFixed(1),
+        games: entry.games
+      })
+    )
+  } else {
+    addReason(
+      reasons,
+      t('Aparece como counter en {sources}.', {
+        sources: metaSourcesLabel(entry.sources)
+      })
+    )
+  }
+  if (entry.sources.length > 1) {
+    addReason(reasons, t('Confirmado por OP.GG y LoLalytics.'))
+  }
+  return reasons
+}
+
+function metaFields(
+  entry: MetaCounterData | undefined
+): Pick<CounterSuggestion, 'meta' | 'winrate' | 'games' | 'sources'> {
+  return {
+    meta: Boolean(entry),
+    winrate: entry?.winrate ?? null,
+    games: entry?.games ?? null,
+    sources: entry ? entry.sources.map(metaSourceLabel) : []
+  }
+}
+
 function matchupScore(
   candidate: Champion,
   enemy: Champion,
@@ -284,23 +324,29 @@ export function suggestBanTargets(
 ): BanSuggestionReport {
   const excluded = new Set([myChampion.id, ...excludeIds])
   const curated = new Set(CURATED_COUNTERS[myChampion.id] ?? [])
+  const meta = new Map(
+    (getMetaRole(myChampion.key, role)?.weakAgainst ?? []).map((entry) => [entry.championId, entry])
+  )
   const suggestions: CounterSuggestion[] = []
 
   for (const candidate of index.data.champions) {
     if (excluded.has(candidate.id)) continue
-    if (!recommendedRoles(index, candidate).includes(role)) continue
+    const metaEntry = meta.get(candidate.key)
+    if (!recommendedRoles(index, candidate).includes(role) && !metaEntry) continue
 
     const { score, reasons } = matchupScore(candidate, myChampion, role, index)
     const isCurated = curated.has(candidate.id)
     if (isCurated) {
       addReason(reasons, t('Matchup históricamente favorable contra tu campeón'))
     }
+    const metaNotes = metaEntry ? metaReasons(metaEntry, myChampion.name) : []
 
     suggestions.push({
       champion: candidate,
-      score: score + (isCurated ? 4 : 0),
-      reasons: reasons.slice(0, 2),
-      curated: isCurated
+      score: score + (isCurated ? 4 : 0) + (metaEntry ? metaCounterScore(metaEntry) : 0),
+      reasons: [...metaNotes, ...reasons].slice(0, 2),
+      curated: isCurated,
+      ...metaFields(metaEntry)
     })
   }
 
@@ -310,7 +356,7 @@ export function suggestBanTargets(
     champion: myChampion,
     role,
     suggestions: suggestions.filter((entry) => entry.score > 0.5).slice(0, 5),
-    note: t('Baneos sugeridos por kit, línea y arquetipo. No son winrates en vivo.')
+    note: t('Baneos sugeridos por kit, línea, arquetipo y datos meta. No son winrates en vivo.')
   }
 }
 
@@ -322,24 +368,30 @@ export function suggestLaneCounters(
 ): LaneCounterReport {
   const excluded = new Set([enemy.id, ...excludeIds])
   const curated = new Set(CURATED_COUNTERS[enemy.id] ?? [])
+  const meta = new Map(
+    (getMetaRole(enemy.key, role)?.weakAgainst ?? []).map((entry) => [entry.championId, entry])
+  )
   const suggestions: CounterSuggestion[] = []
 
   for (const candidate of index.data.champions) {
     if (excluded.has(candidate.id)) continue
+    const metaEntry = meta.get(candidate.key)
     const roles = recommendedRoles(index, candidate)
-    if (!roles.includes(role)) continue
+    if (!roles.includes(role) && !metaEntry) continue
 
     const { score, reasons } = matchupScore(candidate, enemy, role, index)
     const isCurated = curated.has(candidate.id)
     if (isCurated) {
       addReason(reasons, t('Matchup históricamente favorable en esta línea'))
     }
+    const metaNotes = metaEntry ? metaReasons(metaEntry, enemy.name) : []
 
     suggestions.push({
       champion: candidate,
-      score: score + (isCurated ? 4 : 0),
-      reasons: reasons.slice(0, 3),
-      curated: isCurated
+      score: score + (isCurated ? 4 : 0) + (metaEntry ? metaCounterScore(metaEntry) : 0),
+      reasons: [...metaNotes, ...reasons].slice(0, 3),
+      curated: isCurated,
+      ...metaFields(metaEntry)
     })
   }
 
@@ -349,6 +401,39 @@ export function suggestLaneCounters(
     enemy,
     role,
     suggestions: suggestions.filter((entry) => entry.score > 0.5).slice(0, 6),
-    note: t('Sugerencias por kit, rango y arquetipo. No son winrates en vivo.')
+    note: t('Sugerencias por kit y datos meta de OP.GG/LoLalytics. No son winrates en vivo.')
+  }
+}
+
+export function suggestMetaMatchups(
+  champion: Champion,
+  role: Role,
+  index: AnalysisIndex
+): MetaMatchupReport {
+  const meta = getMetaRole(champion.key, role)
+  const resolve = (entries: MetaCounterData[]): MetaMatchupEntry[] =>
+    entries
+      .map((entry) => {
+        const metaChampion = index.championByKey.get(entry.championId)
+        if (!metaChampion) return null
+        return {
+          champion: metaChampion,
+          winrate: entry.winrate,
+          games: entry.games,
+          sources: entry.sources.map(metaSourceLabel)
+        }
+      })
+      .filter((entry): entry is MetaMatchupEntry => Boolean(entry))
+
+  return {
+    champion,
+    role,
+    counters: resolve(meta?.weakAgainst ?? []),
+    favorable: resolve(meta?.strongAgainst ?? []),
+    note: meta
+      ? t('Datos de OP.GG y LoLalytics del parche {patch}. Winrates históricos, no en vivo.', {
+          patch: META_PATCH
+        })
+      : t('Sin datos meta contrastados para este campeón en este rol.')
   }
 }

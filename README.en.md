@@ -156,7 +156,7 @@ App-LOL combines three sources to suggest a purchase: the champion's item guide,
 
 The build panel is divided into:
 
-- **Recommended items**: up to six items from the champion's guide, with the indicated source (game data, curated build or archetype).
+- **Recommended items**: up to six items from the champion's guide, with the indicated source (external meta, game data, curated build or archetype).
 - **Lane start**: Doran + potion, World Atlas + potions if you are support, or jungle pet + potion if you jungle. The champion's start is used when it fits the role; otherwise it adapts to poke and archetype.
 - **First completed item**: the one that best helps win the first trade. It is not always the most expensive: percentage penetration, anti-healing and stacking items are penalized as a first purchase.
 - **Boots**: chosen based on enemy damage and crowd control, with the champion's recommended boots as a fallback.
@@ -168,6 +168,7 @@ The build panel is divided into:
 Item selection combines:
 
 - Per-champion item guides extracted from Riot's game data on CommunityDragon. They cover 121 champions in the current patch.
+- Meta builds cross-checked with OP.GG and LoLalytics for 173 champions and 280 champion/role combinations in the current patch.
 - Curated App-LOL builds for champions without a published guide, plus an archetype fallback for any new champion.
 - Official Data Dragon stats.
 - Archetype and role tags.
@@ -175,7 +176,7 @@ Item selection combines:
 - Enemy threats: healing, tanks, shields, CC, poke and physical or magic damage.
 - Penalties for late purchases or situational items bought too early.
 
-> Item guides are generated from Riot's game files published on CommunityDragon. When Riot does not publish a guide for a champion, App-LOL uses a curated build and marks it on the page. The final order is still a recommendation, not a win rate or a competitive tier list. No third-party APIs are used.
+> Item guides are generated from Riot's game files published on CommunityDragon. When Riot does not publish a guide for a champion, App-LOL uses a curated build and marks it on the page. Meta builds and matchups are cross-checked with OP.GG and LoLalytics through a generated snapshot in the repository; the app does not query those sites at runtime. The final order is still a recommendation, not a live win rate or a competitive tier list.
 
 ## Overlay
 
@@ -194,7 +195,7 @@ The overlay appears over the main monitor when you are in champ select, in a gam
 - **Sections**: you can enable or disable estimated gold (total and per lane), objective timers and the overlay during champ select.
 - **Gold with a shortcut**: if you enable “Gold only with Ctrl+Shift+G”, the gold panel starts hidden and you show or hide it with that shortcut. The game's Tab key cannot be detected through the API.
 - **Scope**: counters and recommended bans during champ select, estimated gold per player with total and per-lane difference, and objective timers.
-- **Estimated gold**: calculated from game time, CS, KDA and item value. It is not the exact scoreboard gold, which is why it is shown with `≈`.
+- **Estimated gold**: your own available gold is read from the API when available; the rest is calculated from game time, CS, KDA and item value. Enemy gold is not exact, which is why it is shown with `≈`.
 - **Exclusive fullscreen**: the overlay may not be visible in that mode. Use League in borderless fullscreen or windowed mode.
 
 ## Windows startup and tray
@@ -236,6 +237,7 @@ The client token is local and sensitive. The app does not send it to the interne
 ## Data and privacy
 
 - Static data is downloaded from Riot Games' Data Dragon and Community Dragon.
+- OP.GG and LoLalytics meta builds and matchups are included as a generated snapshot; the app does not contact those sites at runtime.
 - Game and account data is read from `127.0.0.1`: the client's local API (LCU) and the Live Client Data API on port `2999`.
 - There are no accounts, telemetry, ads or own servers.
 - The data cache is stored in the app's data directory inside your Windows profile.
@@ -261,7 +263,9 @@ npm run dev
 | `npm run build:win` | Generates the NSIS installer, the portable executable and `latest.yml` in `release/`. |
 | `npm run build:linux` | Generates an AppImage for Linux. |
 | `node scripts/generate-champion-items.mjs` | Regenerates the per-champion item guides from CommunityDragon. |
-| `npm run audit` | Fails if npm finds moderate or higher vulnerabilities. |
+| `node scripts/generate-meta-snapshot.mjs` | Regenerates the builds and matchups snapshot from OP.GG and LoLalytics. Uses `.cache/meta` and takes several minutes. |
+| `npm run audit` | Fails if npm finds moderate or higher vulnerabilities in production dependencies. |
+| `npm run audit:all` | Also checks development and packaging dependencies. |
 | `npm run verify:release -- --windows --tag=v0.4.0` | Checks the tag, installer, hash, size and updater metadata. |
 
 The Windows artifacts are placed in `release/`:
@@ -358,7 +362,7 @@ It is a binary without a digital signature. Use **More info → Run anyway** if 
 
 App-LOL is under active development. Some known limitations:
 
-- The exact gold of all ten players is not exposed by the official API; it is estimated and shown as approximate.
+- The exact gold of all ten players is not exposed by the official API. Your own gold is read when the API provides it; the rest is estimated and shown as approximate.
 - Item guides depend on Riot publishing the champion's data on CommunityDragon. For champions where it is not published, a curated build is used; the final order is a recommendation, not a win rate.
 - There is no OCR or screen reading.
 - The overlay may not work in exclusive fullscreen.

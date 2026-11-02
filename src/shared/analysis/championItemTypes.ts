@@ -1,6 +1,6 @@
 import type { Role } from '../types'
 
-export type ChampionItemGuideSource = 'riot' | 'curated' | 'heuristic'
+export type ChampionItemGuideSource = 'meta' | 'riot' | 'curated' | 'heuristic'
 
 export interface ChampionItemGuideEntry {
   starting: number[][]

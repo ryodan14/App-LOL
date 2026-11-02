@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Info, RefreshCw, Sparkles, Swords, UsersRound } from 'lucide-react'
 import type { Champion, Role } from '@shared/types'
 import { roleLabel, ROLE_ORDER } from '@shared/constants'
-import { analyzeTeam, generateBuild, generateRunePlan } from '@shared/analysis'
+import { analyzeTeam, generateBuild, generateRunePlan, suggestMetaMatchups } from '@shared/analysis'
+import type { MetaMatchupEntry } from '@shared/analysis'
 import { useGameData } from '@renderer/lib/gameData'
 import { useAppStore } from '@renderer/store/useAppStore'
 import { championSplashUrl } from '@renderer/lib/icons'
@@ -95,6 +96,51 @@ function AbilityRow({
   )
 }
 
+function MetaMatchupList({
+  title,
+  subtitle,
+  entries,
+  tone
+}: {
+  title: string
+  subtitle: string
+  entries: MetaMatchupEntry[]
+  tone: 'gold' | 'teal'
+}): React.JSX.Element {
+  return (
+    <div className="rounded-xl border border-line/80 bg-base-950/30 p-3">
+      <p
+        className={cn(
+          'text-[0.62rem] font-bold uppercase tracking-[0.13em]',
+          tone === 'gold' ? 'text-gold-300' : 'text-teal-300'
+        )}
+      >
+        {title}
+      </p>
+      <p className="mt-0.5 text-[0.6rem] text-ink-500">{subtitle}</p>
+      <div className="mt-2 space-y-1.5">
+        {entries.slice(0, 6).map((entry) => (
+          <Link
+            key={entry.champion.id}
+            to={`/campeones/${entry.champion.id}`}
+            className="flex items-center gap-2 rounded-lg border border-white/[0.04] bg-base-900/40 px-2 py-1.5 transition-colors hover:border-gold-400/25"
+          >
+            <ChampionIcon champion={entry.champion} size="xs" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[0.7rem] font-semibold text-ink-200">{entry.champion.name}</p>
+              <p className="text-[0.58rem] text-ink-500">
+                {entry.winrate !== null ? `${entry.winrate.toFixed(1)}%` : t('Sin winrate')}
+                {entry.games !== null ? ` · ${formatNumber(entry.games)} ${t('partidas')}` : ''}
+                {entry.sources.length > 0 ? ` · ${entry.sources.join(' + ')}` : ''}
+              </p>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function ChampionStats({ champion }: { champion: Champion }): React.JSX.Element {
   return (
     <div className="space-y-3">
@@ -155,6 +201,10 @@ export function ChampionDetailPage(): React.JSX.Element {
     [champion, index, selectedRole]
   )
   const team = useMemo(() => analyzeTeam(enemies), [enemies])
+  const matchups = useMemo(
+    () => (champion && index ? suggestMetaMatchups(champion, selectedRole, index) : null),
+    [champion, index, selectedRole]
+  )
 
   if (!index) {
     return (
@@ -324,6 +374,40 @@ export function ChampionDetailPage(): React.JSX.Element {
           )}
         </Card>
       </section>
+
+      {matchups && (
+        <section>
+          <SectionHeading
+            eyebrow={t('Meta externa')}
+            title={t('Matchups del parche')}
+            description={t('Datos contrastados con OP.GG y LoLalytics para este campeón y rol.')}
+            action={<Badge tone="gold">{index.data.patch}</Badge>}
+          />
+          <Card className="mt-3 p-4">
+            {matchups.counters.length > 0 || matchups.favorable.length > 0 ? (
+              <div className="grid gap-3 md:grid-cols-2">
+                <MetaMatchupList
+                  title={t('Débil contra')}
+                  subtitle={t('Campeones con ventaja sobre este pick.')}
+                  entries={matchups.counters}
+                  tone="teal"
+                />
+                <MetaMatchupList
+                  title={t('Fuerte contra')}
+                  subtitle={t('Campeones a los que este pick castiga.')}
+                  entries={matchups.favorable}
+                  tone="gold"
+                />
+              </div>
+            ) : (
+              <p className="text-[0.72rem] text-ink-500">{matchups.note}</p>
+            )}
+            {(matchups.counters.length > 0 || matchups.favorable.length > 0) && (
+              <p className="mt-3 text-[0.58rem] leading-relaxed text-ink-600">{matchups.note}</p>
+            )}
+          </Card>
+        </section>
+      )}
 
       <section>
         <SectionHeading

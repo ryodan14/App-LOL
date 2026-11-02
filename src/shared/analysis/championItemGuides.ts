@@ -7,6 +7,7 @@ import type {
   ResolvedChampionItemGuide
 } from './championItemTypes'
 import { GENERATED_CHAMPION_ITEM_GUIDES } from './data/championItemGuides.generated'
+import { META_BY_CHAMPION } from './data/meta.generated'
 
 interface CuratedGuide {
   starting?: number[][]
@@ -84,6 +85,28 @@ function hasEntry(entry: { starting?: number[][]; ranges?: number[][] } | undefi
   return Boolean(entry && ((entry.starting?.length ?? 0) > 0 || (entry.ranges?.length ?? 0) > 0))
 }
 
+function metaGuide(championKey: number, role: Role): ResolvedChampionItemGuide | null {
+  const build = META_BY_CHAMPION[championKey]?.[role]?.build
+  if (!build) return null
+
+  const core = build.core.length > 0 ? build.core : (build.coreOptions[0] ?? [])
+  if (core.length === 0) return null
+
+  const ranges = core.map((id) => [id])
+  if (build.boots.length > 0) ranges.push([build.boots[0]])
+  const coreIds = new Set(core)
+  for (const option of build.coreOptions.slice(1)) {
+    const alternatives = option.filter((id) => !coreIds.has(id))
+    if (alternatives.length > 0) ranges.push(alternatives)
+  }
+
+  return {
+    source: 'meta',
+    starting: build.starting.length > 0 ? [build.starting] : [],
+    ranges
+  }
+}
+
 function isBuildable(item: Item | undefined, mapId = MAP_SUMMONERS_RIFT): item is Item {
   return Boolean(
     item &&
@@ -107,6 +130,9 @@ export function resolveChampionItemGuide(
   championKey: number,
   role: Role
 ): ResolvedChampionItemGuide | null {
+  const meta = metaGuide(championKey, role)
+  if (meta) return meta
+
   const generated = GENERATED_CHAMPION_ITEM_GUIDES[championKey]
   const curated = CURATED_CHAMPION_ITEM_GUIDES[championKey]
   const base = generated ?? curated
@@ -217,13 +243,35 @@ function collectGuideItemIds(guide: ChampionItemGuideData): number[] {
   return unique(ids)
 }
 
+const META_CHAMPION_ITEM_IDS: Record<number, number[]> = Object.fromEntries(
+  Object.entries(META_BY_CHAMPION).map(([key, roles]) => [
+    Number(key),
+    unique(
+      Object.values(roles).flatMap((role) =>
+        role?.build
+          ? [
+              ...role.build.starting,
+              ...role.build.boots,
+              ...role.build.core,
+              ...role.build.coreOptions.flat()
+            ]
+          : []
+      )
+    )
+  ])
+)
+
 export const CHAMPION_ITEM_IDS: Record<number, number[]> = Object.fromEntries(
-  [...Object.keys(GENERATED_CHAMPION_ITEM_GUIDES), ...Object.keys(CURATED_CHAMPION_ITEM_GUIDES)]
+  [
+    ...Object.keys(META_CHAMPION_ITEM_IDS),
+    ...Object.keys(GENERATED_CHAMPION_ITEM_GUIDES),
+    ...Object.keys(CURATED_CHAMPION_ITEM_GUIDES)
+  ]
     .map(Number)
     .filter((key, index, keys) => keys.indexOf(key) === index)
     .map((key) => {
-      const guide = GENERATED_CHAMPION_ITEM_GUIDES[key] ?? CURATED_CHAMPION_ITEM_GUIDES[key]
-      return [key, collectGuideItemIds(guide)]
+      const generated = GENERATED_CHAMPION_ITEM_GUIDES[key] ?? CURATED_CHAMPION_ITEM_GUIDES[key]
+      return [key, unique([...(META_CHAMPION_ITEM_IDS[key] ?? []), ...collectGuideItemIds(generated)])]
     })
 )
 

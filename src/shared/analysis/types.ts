@@ -195,6 +195,25 @@ export interface CounterSuggestion {
   score: number
   reasons: string[]
   curated: boolean
+  meta: boolean
+  winrate: number | null
+  games: number | null
+  sources: string[]
+}
+
+export interface MetaMatchupEntry {
+  champion: Champion
+  winrate: number | null
+  games: number | null
+  sources: string[]
+}
+
+export interface MetaMatchupReport {
+  champion: Champion
+  role: Role
+  counters: MetaMatchupEntry[]
+  favorable: MetaMatchupEntry[]
+  note: string
 }
 
 export interface LaneCounterReport {

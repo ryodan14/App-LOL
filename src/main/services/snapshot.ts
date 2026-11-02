@@ -52,6 +52,7 @@ export class SnapshotService {
   private listeners = new Set<(snapshot: Snapshot) => void>()
   private liveFailures = 0
   private liveNextProbeAt = 0
+  private liveLastSeenAt = 0
   private lastRawPhase = ''
 
   get(): Snapshot {
@@ -135,6 +136,7 @@ export class SnapshotService {
     if (live) {
       this.liveFailures = 0
       this.liveNextProbeAt = 0
+      this.liveLastSeenAt = Date.now()
       return live
     }
     this.liveFailures += 1
@@ -186,6 +188,12 @@ export class SnapshotService {
     if (!live) {
       live = await this.probeLive(force || inGamePhase)
       if (live && !lcuConnected) lcuError = undefined
+    }
+
+    if (!live && this.snapshot.live && Date.now() - this.liveLastSeenAt < 20_000) {
+      const stillInGame =
+        inGamePhase || this.snapshot.phase === 'InProgress' || this.snapshot.phase === 'Reconnect'
+      if (stillInGame) live = this.snapshot.live
     }
 
     if (live) {

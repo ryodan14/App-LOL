@@ -147,10 +147,21 @@ export function ChampSelectBoard({
                     <p className="truncate text-[0.72rem] font-semibold text-ink-200">
                       {suggestion.champion.name}
                     </p>
-                    {suggestion.curated && (
-                      <span className="text-[0.5rem] font-bold uppercase tracking-[0.1em] text-danger-400/80">
-                        {t('counter')}
+                    {suggestion.meta ? (
+                      <span
+                        className="shrink-0 text-[0.5rem] font-bold uppercase tracking-[0.1em] text-gold-300/80"
+                        title={suggestion.sources.join(' + ')}
+                      >
+                        {suggestion.winrate !== null
+                          ? `${suggestion.winrate.toFixed(1)}% meta`
+                          : t('meta')}
                       </span>
+                    ) : (
+                      suggestion.curated && (
+                        <span className="text-[0.5rem] font-bold uppercase tracking-[0.1em] text-danger-400/80">
+                          {t('counter')}
+                        </span>
+                      )
                     )}
                   </div>
                   {!compact && (
@@ -211,10 +222,21 @@ export function ChampSelectBoard({
                       <p className="truncate text-[0.72rem] font-semibold text-ink-200">
                         {suggestion.champion.name}
                       </p>
-                      {suggestion.curated && (
-                        <span className="text-[0.5rem] font-bold uppercase tracking-[0.1em] text-gold-300/70">
-                          {t('matchup')}
+                      {suggestion.meta ? (
+                        <span
+                          className="shrink-0 text-[0.5rem] font-bold uppercase tracking-[0.1em] text-gold-300/80"
+                          title={suggestion.sources.join(' + ')}
+                        >
+                          {suggestion.winrate !== null
+                            ? `${suggestion.winrate.toFixed(1)}% meta`
+                            : t('meta')}
                         </span>
+                      ) : (
+                        suggestion.curated && (
+                          <span className="text-[0.5rem] font-bold uppercase tracking-[0.1em] text-gold-300/70">
+                            {t('matchup')}
+                          </span>
+                        )
                       )}
                     </div>
                     {!compact && (

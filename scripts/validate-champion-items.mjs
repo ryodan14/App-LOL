@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const DDRAGON = 'https://ddragon.leagueoflegends.com'
 const GENERATED = resolve(ROOT, 'src/shared/analysis/data/championItemGuides.generated.ts')
+const META = resolve(ROOT, 'src/shared/analysis/data/meta.generated.ts')
 const CURATED = resolve(ROOT, 'src/shared/analysis/championItemGuides.ts')
 
 async function fetchJson(url) {
@@ -21,10 +22,11 @@ const version = versions[0]
 if (!version) throw new Error('Data Dragon no devolvió ninguna versión')
 const patch = version.split('.').slice(0, 2).join('.')
 
-const [championsRaw, itemsRaw, generatedSource, curatedSource] = await Promise.all([
+const [championsRaw, itemsRaw, generatedSource, metaSource, curatedSource] = await Promise.all([
   fetchJson(`${DDRAGON}/cdn/${version}/data/en_US/champion.json`),
   fetchJson(`${DDRAGON}/cdn/${version}/data/en_US/item.json`),
   readFile(GENERATED, 'utf8'),
+  readFile(META, 'utf8'),
   readFile(CURATED, 'utf8')
 ])
 
@@ -36,6 +38,33 @@ const generatedEnd = generatedSource.lastIndexOf('}')
 const generated = JSON.parse(generatedSource.slice(generatedStart, generatedEnd + 1))
 const generatedPatch = generatedSource.match(/GENERATED_CHAMPION_ITEMS_PATCH = '([^']+)'/)?.[1]
 const generatedKeys = new Set(Object.keys(generated).map(Number))
+
+const metaStart = metaSource.indexOf('{', metaSource.indexOf('META_BY_CHAMPION'))
+const metaEnd = metaSource.lastIndexOf('}')
+const meta = JSON.parse(metaSource.slice(metaStart, metaEnd + 1))
+const metaPatch = metaSource.match(/META_PATCH = '([^']+)'/)?.[1]
+const metaChampions = new Set(Object.keys(meta).map(Number))
+const metaRoles = Object.values(meta).reduce(
+  (total, roles) => total + Object.keys(roles).length,
+  0
+)
+const metaItemIds = new Set()
+const metaCounterIds = new Set()
+for (const roles of Object.values(meta)) {
+  for (const entry of Object.values(roles)) {
+    for (const group of [
+      entry.build?.starting ?? [],
+      entry.build?.boots ?? [],
+      entry.build?.core ?? [],
+      ...(entry.build?.coreOptions ?? [])
+    ]) {
+      for (const id of group) metaItemIds.add(id)
+    }
+    for (const counter of [...entry.weakAgainst, ...entry.strongAgainst]) {
+      metaCounterIds.add(counter.championId)
+    }
+  }
+}
 
 const curatedStart = curatedSource.indexOf('const CURATED')
 const curatedEnd = curatedSource.indexOf('\n}\n', curatedStart)
@@ -64,6 +93,9 @@ const covered = new Set([...generatedKeys, ...curatedKeys])
 const missingChampions = [...patchChampions].filter((key) => !covered.has(key))
 const extraChampions = [...covered].filter((key) => !patchChampions.has(key))
 const invalidItems = [...itemIds].filter((id) => !patchItems.has(id))
+const invalidMetaItems = [...metaItemIds].filter((id) => !patchItems.has(id))
+const invalidMetaChampions = [...metaChampions].filter((key) => !patchChampions.has(key))
+const invalidMetaCounters = [...metaCounterIds].filter((key) => !patchChampions.has(key))
 const errors = []
 
 if (generatedPatch !== patch) {
@@ -78,6 +110,18 @@ if (extraChampions.length > 0) {
 if (invalidItems.length > 0) {
   errors.push(`Objetos inexistentes: ${invalidItems.join(', ')}`)
 }
+if (metaPatch !== patch) {
+  errors.push(`La meta es del parche ${metaPatch ?? 'desconocido'} y el actual es ${patch}`)
+}
+if (invalidMetaItems.length > 0) {
+  errors.push(`Objetos meta inexistentes: ${invalidMetaItems.join(', ')}`)
+}
+if (invalidMetaChampions.length > 0) {
+  errors.push(`Campeones meta fuera del parche: ${invalidMetaChampions.join(', ')}`)
+}
+if (invalidMetaCounters.length > 0) {
+  errors.push(`Counters meta fuera del parche: ${invalidMetaCounters.join(', ')}`)
+}
 
 if (errors.length > 0) {
   for (const error of errors) console.error(`- ${error}`)
@@ -85,5 +129,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `Guías válidas para ${patch}: ${covered.size} campeones, ${itemIds.size} objetos y ${Object.keys(generated).length} guías de Riot.`
+  `Guías válidas para ${patch}: ${covered.size} campeones, ${itemIds.size} objetos, ${Object.keys(generated).length} guías de Riot y ${metaRoles} roles meta.`
 )

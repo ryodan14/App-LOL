@@ -47,6 +47,8 @@ interface RawLiveGame {
     riotIdGameName?: string
     riotIdTagLine?: string
     summonerName?: string
+    currentGold?: number
+    level?: number
   }
   allPlayers?: RawPlayer[]
   gameData?: {
@@ -129,6 +131,27 @@ function normalizePlayer(player: RawPlayer): LivePlayer {
   }
 }
 
+function normalizedRiotName(value: string): string {
+  return value.trim().toLowerCase().replace(/\s*#.*$/, '')
+}
+
+function findActivePlayer(raw: RawLiveGame, players: LivePlayer[]): LivePlayer | undefined {
+  const active = raw.activePlayer
+  if (!active) return undefined
+  const names = [active.riotId, active.riotIdGameName, active.summonerName].filter(
+    (value): value is string => Boolean(value)
+  )
+  if (names.length === 0) return undefined
+
+  const exact = players.find((player) =>
+    names.some((name) => player.riotId.toLowerCase() === name.toLowerCase())
+  )
+  if (exact) return exact
+
+  const normalized = new Set(names.map(normalizedRiotName))
+  return players.find((player) => normalized.has(normalizedRiotName(player.riotId)))
+}
+
 function normalizeEvent(event: RawEvent): LiveEvent {
   const stolen = event.Stolen === true || event.Stolen === 'true' || event.Stolen === '1'
   return {
@@ -143,6 +166,37 @@ function normalizeEvent(event: RawEvent): LiveEvent {
   }
 }
 
+export function normalizeLiveGame(raw: RawLiveGame): LiveGameState {
+  const players = (raw.allPlayers ?? []).map(normalizePlayer)
+  const me = findActivePlayer(raw, players)
+  const currentGold = raw.activePlayer?.currentGold
+  if (me && typeof currentGold === 'number' && Number.isFinite(currentGold)) {
+    me.currentGold = Math.max(0, Math.round(currentGold))
+  }
+
+  const events = (raw.events?.Events ?? [])
+    .filter((event) => event.EventName && RELEVANT_EVENTS.has(event.EventName))
+    .map(normalizeEvent)
+    .sort((a, b) => a.time - b.time)
+    .slice(-150)
+
+  return {
+    gameTime: Math.max(0, raw.gameData?.gameTime ?? 0),
+    mapName: raw.gameData?.mapName ?? '',
+    gameMode: raw.gameData?.gameMode ?? '',
+    activePlayerRiotId:
+      me?.riotId ||
+      raw.activePlayer?.riotId ||
+      raw.activePlayer?.riotIdGameName ||
+      raw.activePlayer?.summonerName ||
+      '',
+    activeChampionName: me?.championName ?? '',
+    activeTeam: me?.team ?? 'ORDER',
+    players,
+    events
+  }
+}
+
 export async function fetchLiveGame(): Promise<LiveGameState | null> {
   try {
     const raw = await fetchJson<RawLiveGame>(LIVE_URL, {
@@ -150,33 +204,7 @@ export async function fetchLiveGame(): Promise<LiveGameState | null> {
       timeoutMs: 1_800,
       retries: 0
     })
-    const players = (raw.allPlayers ?? []).map(normalizePlayer)
-    const activeRiotId = raw.activePlayer?.riotId ?? ''
-    const activeName = raw.activePlayer?.summonerName ?? ''
-    const activeGameName = raw.activePlayer?.riotIdGameName ?? ''
-    const me =
-      players.find((player) => activeRiotId && player.riotId === activeRiotId) ??
-      players.find(
-        (player) => activeGameName && player.riotId.split('#')[0] === activeGameName
-      ) ??
-      players.find((player) => activeName && player.riotId === activeName)
-
-    const events = (raw.events?.Events ?? [])
-      .filter((event) => event.EventName && RELEVANT_EVENTS.has(event.EventName))
-      .map(normalizeEvent)
-      .sort((a, b) => a.time - b.time)
-      .slice(-150)
-
-    return {
-      gameTime: Math.max(0, raw.gameData?.gameTime ?? 0),
-      mapName: raw.gameData?.mapName ?? '',
-      gameMode: raw.gameData?.gameMode ?? '',
-      activePlayerRiotId: activeRiotId || activeName,
-      activeChampionName: me?.championName ?? '',
-      activeTeam: me?.team ?? 'ORDER',
-      players,
-      events
-    }
+    return normalizeLiveGame(raw)
   } catch {
     return null
   }

@@ -5,6 +5,7 @@ import { roleLabel } from '@shared/constants'
 import {
   assignRoles,
   compareLaneGold,
+  findActiveLivePlayer,
   findChampionForLivePlayer,
   LANE_ROLES
 } from '@shared/analysis'
@@ -21,15 +22,6 @@ function playerChampion(
 ): Champion | null {
   if (!player) return null
   return findChampionForLivePlayer(index, player.championId, player.championName)
-}
-
-function findActivePlayer(live: LiveGameState): LivePlayer | undefined {
-  return (
-    live.players.find((player) => player.riotId && player.riotId === live.activePlayerRiotId) ??
-    live.players.find(
-      (player) => player.championName && player.championName === live.activeChampionName
-    )
-  )
 }
 
 function LaneSide({
@@ -108,7 +100,7 @@ export function LaneGoldBoard({
     }))
     const allyRoles = assignRoles(allyEntries, index)
     const enemyRoles = assignRoles(enemyEntries, index)
-    const activePlayer = findActivePlayer(live)
+    const activePlayer = findActiveLivePlayer(live)
     const role =
       (LANE_ROLES.find((lane) => allyRoles.get(lane) === activePlayer) as Role | undefined) ??
       'UNKNOWN'

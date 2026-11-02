@@ -156,7 +156,7 @@ App-LOL cruza tres fuentes para proponer una compra: la guía de objetos del cam
 
 La ficha de build se divide en:
 
-- **Objetos recomendados**: hasta seis objetos de la guía del campeón, con la fuente indicada (datos del juego, build curada o arquetipo).
+- **Objetos recomendados**: hasta seis objetos de la guía del campeón, con la fuente indicada (meta externa, datos del juego, build curada o arquetipo).
 - **Salida de línea**: Doran + poción, World Atlas + pociones si eres soporte, o mascota de jungla + poción si jungleas. Se usa la salida del campeón cuando encaja con el rol y, si no, se adapta al poke y al arquetipo.
 - **Primer objeto completado**: el que más ayuda a ganar el intercambio inicial. No siempre es el más caro: se penalizan la penetración porcentual, la anti-curación y los objetos acumulativos como primera compra.
 - **Botas**: se eligen según el daño y el control de masas enemigo, con las botas recomendadas para el campeón como respaldo.
@@ -168,6 +168,7 @@ La ficha de build se divide en:
 La selección de objetos combina:
 
 - Guías de objetos por campeón extraídas de los datos del juego de Riot en CommunityDragon. Cubren 121 campeones del parche actual.
+- Builds meta contrastadas con OP.GG y LoLalytics para 173 campeones y 280 combinaciones campeón/rol del parche actual.
 - Builds curadas por App-LOL para los campeones sin guía publicada, y una reserva por arquetipo para cualquier campeón nuevo.
 - Estadísticas oficiales de Data Dragon.
 - Etiquetas de arquetipo y rol.
@@ -175,7 +176,7 @@ La selección de objetos combina:
 - Amenazas enemigas: curación, tanques, escudos, CC, poke y daño físico o mágico.
 - Penalizaciones para compras tardías o situacionales demasiado pronto.
 
-> Las guías de objetos se generan desde los archivos del juego publicados por Riot en CommunityDragon. Cuando Riot no publica una guía para un campeón, App-LOL usa una build curada y la marca en la ficha. El orden final sigue siendo una recomendación, no un winrate ni una lista competitiva. No se usan APIs de terceros.
+> Las guías de objetos se generan desde los archivos del juego publicados por Riot en CommunityDragon. Cuando Riot no publica una guía para un campeón, App-LOL usa una build curada y la marca en la ficha. Las builds y los matchups meta se contrastan con OP.GG y LoLalytics mediante una instantánea generada en el repositorio; la app no consulta esas webs en tiempo de ejecución. El orden final sigue siendo una recomendación, no un winrate en vivo ni una lista competitiva.
 
 ## Overlay
 
@@ -194,7 +195,7 @@ El overlay aparece sobre el monitor principal cuando estás en champ select, en 
 - **Secciones**: puedes activar o desactivar el oro estimado (total y por línea), los timers de objetivos y el overlay durante champ select.
 - **Oro con atajo**: si activas “Oro solo con Ctrl+Shift+G”, el panel de oro empieza oculto y lo muestras u ocultas con ese atajo. No se puede detectar la tecla Tab del juego desde la API.
 - **Alcance**: counters y baneos recomendados durante champ select, oro estimado por personaje con diferencia total y por línea, y timers de objetivos.
-- **Oro estimado**: se calcula con el tiempo de partida, CS, KDA y el valor de los objetos. No es el oro exacto del marcador, por eso se muestra con `≈`.
+- **Oro estimado**: el oro disponible de tu jugador se toma de la API cuando está disponible; el resto se calcula con el tiempo de partida, CS, KDA y el valor de los objetos. El oro de los rivales no es exacto, por eso se muestra con `≈`.
 - **Pantalla completa exclusiva**: el overlay puede no verse en ese modo. Usa League en pantalla completa sin bordes o en ventana.
 
 ## Inicio con Windows y bandeja
@@ -236,6 +237,7 @@ El token del cliente es local y sensible. La app no lo envía a internet. No com
 ## Datos y privacidad
 
 - Los datos estáticos se descargan de Data Dragon y Community Dragon, de Riot Games.
+- Las builds y los matchups meta de OP.GG y LoLalytics se incluyen como instantánea generada; la app no contacta esas webs al ejecutarse.
 - Los datos de la partida y de la cuenta se leen de `127.0.0.1`: la API local del cliente (LCU) y la Live Client Data API en el puerto `2999`.
 - No hay cuentas, telemetría, publicidad ni servidores propios.
 - La caché de datos se guarda en el directorio de datos de la app dentro de tu perfil de Windows.
@@ -261,7 +263,9 @@ npm run dev
 | `npm run build:win` | Genera el instalador NSIS, el portátil y `latest.yml` en `release/`. |
 | `npm run build:linux` | Genera un AppImage para Linux. |
 | `node scripts/generate-champion-items.mjs` | Regenera las guías de objetos por campeón desde CommunityDragon. |
-| `npm run audit` | Falla si npm detecta vulnerabilidades moderadas o superiores. |
+| `node scripts/generate-meta-snapshot.mjs` | Regenera la instantánea de builds y matchups desde OP.GG y LoLalytics. Usa `.cache/meta` y tarda varios minutos. |
+| `npm run audit` | Falla si npm detecta vulnerabilidades moderadas o superiores en dependencias de producción. |
+| `npm run audit:all` | Revisa también las dependencias de desarrollo y empaquetado. |
 | `npm run verify:release -- --windows --tag=v0.4.0` | Comprueba tag, instalador, hash, tamaño y metadatos del actualizador. |
 
 Los artefactos de Windows quedan en `release/`:
@@ -358,7 +362,7 @@ Es un binario sin firma digital. Usa **Más información → Ejecutar de todas f
 
 App-LOL está en desarrollo activo. Algunas limitaciones conocidas:
 
-- El oro exacto de los diez jugadores no está expuesto por la API oficial; se estima y se muestra como aproximado.
+- El oro exacto de los diez jugadores no está expuesto por la API oficial. El de tu jugador se lee cuando la API lo ofrece; el resto se estima y se muestra como aproximado.
 - Las guías de objetos dependen de que Riot publique los datos del campeón en CommunityDragon. Para los que no los publica se usa una build curada; el orden final es una recomendación, no un winrate.
 - No hay OCR ni lectura de pantalla.
 - El overlay puede no funcionar en pantalla completa exclusiva.

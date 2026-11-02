@@ -18,6 +18,7 @@ import { roleLabel } from '@shared/constants'
 import {
   analyzeTeam,
   estimatePlayerGold,
+  findActiveLivePlayer,
   findChampionForId,
   findChampionForLivePlayer,
   generateBuild,
@@ -43,13 +44,6 @@ import { ObjectiveTimerList } from '@renderer/components/live/ObjectiveTimerList
 import { ChampSelectBoard } from '@renderer/components/live/ChampSelectBoard'
 import { cn } from '@renderer/lib/cn'
 import { t } from '@shared/i18n'
-
-function findActivePlayer(players: LivePlayer[], activeRiotId: string, activeChampionName: string) {
-  return (
-    players.find((player) => player.riotId && player.riotId === activeRiotId) ??
-    players.find((player) => player.championName === activeChampionName)
-  )
-}
 
 function mySlot(slots: ChampSelectSlot[], cellId: number): ChampSelectSlot | undefined {
   return slots.find((slot) => slot.cellId === cellId)
@@ -115,11 +109,7 @@ export function LivePage(): React.JSX.Element {
 
     if (snapshot.live) {
       const live = snapshot.live
-      const activePlayer = findActivePlayer(
-        live.players,
-        live.activePlayerRiotId,
-        live.activeChampionName
-      )
+      const activePlayer = findActiveLivePlayer(live)
       const myChampion = activePlayer
         ? findChampionForLivePlayer(index, activePlayer.championId, activePlayer.championName)
         : null
@@ -310,6 +300,7 @@ export function LivePage(): React.JSX.Element {
 
   const allyKills = model.allies.reduce((total, player) => total + player.kills, 0)
   const enemyKills = model.enemyPlayers.reduce((total, player) => total + player.kills, 0)
+  const activeGold = model.activePlayer?.currentGold
 
   return (
     <div className="space-y-5">
@@ -391,9 +382,13 @@ export function LivePage(): React.JSX.Element {
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <div className="rounded-lg border border-line bg-base-950/35 p-2">
-                  <p className="text-[0.58rem] text-ink-500">{t('Oro estimado')}</p>
+                  <p className="text-[0.58rem] text-ink-500">
+                    {t(activeGold !== undefined ? 'Oro actual' : 'Oro estimado')}
+                  </p>
                   <p className="font-mono text-sm font-bold text-gold-200">
-                    ≈ {model.myGold ? formatCompact(model.myGold.total) : '—'}
+                    {activeGold !== undefined
+                      ? formatCompact(activeGold)
+                      : `≈ ${model.myGold ? formatCompact(model.myGold.total) : '—'}`}
                   </p>
                 </div>
                 <div className="rounded-lg border border-line bg-base-950/35 p-2">

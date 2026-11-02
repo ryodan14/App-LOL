@@ -9,3 +9,5 @@ release/
 !.env.example
 coverage/
 *.tsbuildinfo
+
+.cache/

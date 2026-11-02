@@ -75,17 +75,21 @@ function GuideSection({ guide }: { guide: BuildGuide }): React.JSX.Element | nul
   if (guide.items.length === 0) return null
 
   const sourceLabel =
-    guide.source === 'riot'
-      ? t('Datos del juego')
-      : guide.source === 'curated'
-        ? t('Build curada')
-        : t('Por arquetipo')
+    guide.source === 'meta'
+      ? t('Meta externa')
+      : guide.source === 'riot'
+        ? t('Datos del juego')
+        : guide.source === 'curated'
+          ? t('Build curada')
+          : t('Por arquetipo')
   const sourceNote =
-    guide.source === 'riot'
-      ? t('Objetos recomendados por el cliente del juego. La build final se ajusta a la composición enemiga.')
-      : guide.source === 'curated'
-        ? t('Riot no publica recomendaciones para este campeón en el parche actual; esta build está curada por App-LOL.')
-        : t('Sin guía específica: la selección se genera por arquetipo, rol y estadísticas oficiales.')
+    guide.source === 'meta'
+      ? t('Build de referencia contrastada con OP.GG y LoLalytics. App-LOL la adapta a la composición enemiga.')
+      : guide.source === 'riot'
+        ? t('Objetos recomendados por el cliente del juego. La build final se ajusta a la composición enemiga.')
+        : guide.source === 'curated'
+          ? t('Riot no publica recomendaciones para este campeón en el parche actual; esta build está curada por App-LOL.')
+          : t('Sin guía específica: la selección se genera por arquetipo, rol y estadísticas oficiales.')
 
   return (
     <div className="rounded-xl border border-line bg-base-900/45 p-3">
